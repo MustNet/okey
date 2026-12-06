@@ -1,0 +1,2730 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Okey Online – Modernes Multiplayer Brettspiel</title>
+  <!-- PeerJS für serverlosen P2P Online-Multiplayer -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&family=JetBrains+Mono:wght@700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-felt: #0d3b2e;
+      --bg-felt-dark: #07241c;
+      --wood-light: #d4a373;
+      --wood-dark: #8c5832;
+      --wood-border: #5c371c;
+      --tile-bg: #fdfbf7;
+      --tile-shadow: #d6cfc2;
+      --accent: #f59e0b;
+      --accent-hover: #d97706;
+      --text-light: #f8fafc;
+      --text-muted: #94a3b8;
+      /* Steinfarben */
+      --c-red: #dc2626;
+      --c-blue: #2563eb;
+      --c-black: #1e293b;
+      --c-yellow: #d97706;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      font-family: 'Outfit', sans-serif;
+      background: radial-gradient(circle at center, var(--bg-felt) 0%, var(--bg-felt-dark) 100%);
+      color: var(--text-light);
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    /* Header / Navigation */
+    header {
+      background: rgba(0, 0, 0, 0.35);
+      backdrop-filter: blur(10px);
+      padding: 1rem 2rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      z-index: 100;
+    }
+
+    .logo {
+      font-size: 1.6rem;
+      font-weight: 800;
+      letter-spacing: 1px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .logo span {
+      background: var(--accent);
+      color: #000;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 1rem;
+    }
+
+    .nav-buttons {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .my-score-pill {
+      display: none;
+      background: rgba(245, 158, 11, 0.18);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      color: var(--accent);
+      padding: 0.45rem 0.9rem;
+      border-radius: 999px;
+      font-size: 0.9rem;
+      font-weight: 700;
+    }
+
+    button {
+      font-family: 'Outfit', sans-serif;
+      font-weight: 600;
+      border: none;
+      border-radius: 8px;
+      padding: 0.6rem 1.2rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      font-size: 0.95rem;
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      transform: none !important;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #111;
+      box-shadow: 0 4px 12px rgba(245, 158, 11, 0.3);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+      transform: translateY(-1px);
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--text-light);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.2);
+    }
+
+    /* Lobby & Setup Overlay */
+    #lobby-screen {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem;
+    }
+
+    .lobby-card {
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 20px;
+      padding: 2.5rem;
+      max-width: 520px;
+      width: 100%;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.6);
+      text-align: center;
+    }
+
+    .lobby-card h1 {
+      font-size: 2.2rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .lobby-card p {
+      color: var(--text-muted);
+      margin-bottom: 2rem;
+      line-height: 1.5;
+    }
+
+    .input-group {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 1.5rem;
+      text-align: left;
+    }
+
+    .input-group label {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      padding: 0.8rem 1rem;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(0, 0, 0, 0.4);
+      color: #fff;
+      font-family: 'Outfit', sans-serif;
+      font-size: 1rem;
+      outline: none;
+    }
+
+    input[type="text"]:focus {
+      border-color: var(--accent);
+    }
+
+    .divider {
+      display: flex;
+      align-items: center;
+      text-align: center;
+      color: var(--text-muted);
+      margin: 1.5rem 0;
+      font-size: 0.85rem;
+    }
+
+    .divider::before,
+    .divider::after {
+      content: '';
+      flex: 1;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .divider:not(:empty)::before { margin-right: .75em; }
+    .divider:not(:empty)::after { margin-left: .75em; }
+
+    .join-row {
+      display: flex;
+      gap: 10px;
+    }
+
+    /* Warteraum */
+    #waiting-room {
+      display: none;
+      margin-top: 1.5rem;
+      padding-top: 1.5rem;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .room-code-box {
+      background: rgba(0, 0, 0, 0.5);
+      padding: 1rem;
+      border-radius: 10px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1.1rem;
+      color: var(--accent);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 10px 0;
+      border: 1px dashed var(--accent);
+    }
+
+    .player-list {
+      list-style: none;
+      margin: 1rem 0;
+      text-align: left;
+    }
+
+    .player-list li {
+      padding: 0.6rem 1rem;
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 8px;
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    /* Spieltisch */
+    #game-table {
+      display: none;
+      flex: 1;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 1rem 2rem 2rem;
+      max-width: 1400px;
+      width: 100%;
+      margin: 0 auto;
+      position: relative;
+    }
+
+    /* Gegner-Plätze */
+    .opponents-top {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 1rem;
+    }
+
+    .middle-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex: 1;
+      gap: 1rem;
+    }
+
+    .player-badge {
+      background: rgba(0, 0, 0, 0.45);
+      border: 2px solid rgba(255, 255, 255, 0.1);
+      padding: 0.7rem 1.2rem;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 190px;
+      transition: all 0.3s ease;
+    }
+
+    .player-badge.active-turn {
+      border-color: var(--accent);
+      box-shadow: 0 0 20px rgba(245, 158, 11, 0.4);
+      background: rgba(245, 158, 11, 0.15);
+    }
+
+    .avatar {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      background: var(--wood-dark);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 1.1rem;
+      flex-shrink: 0;
+    }
+
+    .player-info {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .player-name {
+      font-weight: 600;
+      font-size: 0.95rem;
+    }
+
+    .player-status {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    /* Tischmitte (Stapel, Indikator, Abwurf) */
+    .center-board {
+      display: flex;
+      align-items: center;
+      gap: 2.5rem;
+      background: rgba(0, 0, 0, 0.25);
+      padding: 1.8rem 2.5rem;
+      border-radius: 24px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      position: relative;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .board-slot {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .slot-label {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .deck-pile {
+      width: 62px;
+      height: 86px;
+      background: linear-gradient(135deg, #e2e8f0, #cbd5e1);
+      border-radius: 8px;
+      box-shadow: 0 6px 0 #94a3b8, 0 10px 20px rgba(0, 0, 0, 0.4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #1e293b;
+      font-weight: 800;
+      font-size: 1.2rem;
+      cursor: pointer;
+      transition: transform 0.15s;
+    }
+
+    .deck-pile:hover {
+      transform: translateY(-3px);
+    }
+
+    .discard-zone {
+      width: 68px;
+      height: 92px;
+      border: 2px dashed rgba(255, 255, 255, 0.25);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0, 0, 0, 0.2);
+      transition: all 0.2s ease;
+    }
+
+    .discard-zone.drop-active {
+      border-color: var(--accent);
+      background: rgba(245, 158, 11, 0.2);
+      transform: scale(1.06);
+    }
+
+    /* Okey Stein Design */
+    .tile {
+      width: 56px;
+      height: 80px;
+      background: var(--tile-bg);
+      border-radius: 8px;
+      box-shadow: 0 4px 0 var(--tile-shadow), 0 6px 12px rgba(0, 0, 0, 0.35);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      cursor: grab;
+      transition: transform 0.12s, box-shadow 0.12s;
+      font-family: 'JetBrains Mono', monospace;
+      touch-action: none;
+    }
+
+    .tile:active {
+      cursor: grabbing;
+    }
+
+    .tile:hover {
+      transform: translateY(-4px);
+    }
+
+    .tile.selected {
+      transform: translateY(-10px);
+      box-shadow: 0 4px 0 var(--accent), 0 12px 20px rgba(245, 158, 11, 0.5);
+      outline: 2px solid var(--accent);
+    }
+
+    .tile-number {
+      font-size: 1.7rem;
+      font-weight: 800;
+      line-height: 1;
+      pointer-events: none;
+    }
+
+    .tile-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-top: 6px;
+      pointer-events: none;
+    }
+
+    .tile-joker-label {
+      font-size: 0.6rem;
+      font-weight: 800;
+      margin-top: 3px;
+      line-height: 1;
+      pointer-events: none;
+    }
+
+    .tile.red { color: var(--c-red); }
+    .tile.red .tile-dot { background: var(--c-red); }
+    .tile.blue { color: var(--c-blue); }
+    .tile.blue .tile-dot { background: var(--c-blue); }
+    .tile.black { color: var(--c-black); }
+    .tile.black .tile-dot { background: var(--c-black); }
+    .tile.yellow { color: var(--c-yellow); }
+    .tile.yellow .tile-dot { background: var(--c-yellow); }
+
+    .tile.false-joker {
+      background: linear-gradient(135deg, #fffbeb, #fef3c7);
+      color: #b45309;
+    }
+
+    .tile.is-okey::after {
+      content: '★';
+      position: absolute;
+      top: 3px;
+      right: 5px;
+      font-size: 0.75rem;
+      color: var(--accent);
+      pointer-events: none;
+    }
+
+    /* Schwebender Drag-Klon (funktioniert auf Maus & Touch!) */
+    #drag-ghost {
+      position: fixed;
+      pointer-events: none;
+      z-index: 9999;
+      transform: translate(-50%, -50%) scale(1.1) rotate(3deg);
+      box-shadow: 0 18px 30px rgba(0, 0, 0, 0.55);
+      opacity: 0.95;
+      display: none;
+    }
+
+    /* Istaka (Holzbrett des Spielers) */
+    .player-area {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      margin-top: 1rem;
+    }
+
+    .action-bar {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .turn-banner {
+      background: rgba(0, 0, 0, 0.5);
+      padding: 0.5rem 1.2rem;
+      border-radius: 20px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--accent);
+    }
+
+    .istaka-scroll {
+      width: 100%;
+      max-width: 920px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      padding-bottom: 4px;
+    }
+
+    .istaka {
+      background: linear-gradient(180deg, var(--wood-light) 0%, var(--wood-dark) 100%);
+      border: 4px solid var(--wood-border);
+      border-radius: 16px;
+      padding: 14px 18px;
+      box-shadow: 0 15px 35px rgba(0, 0, 0, 0.6), inset 0 2px 4px rgba(255, 255, 255, 0.3);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .istaka-row {
+      display: grid;
+      grid-template-columns: repeat(14, minmax(0, 1fr));
+      gap: 6px;
+      background: rgba(0, 0, 0, 0.25);
+      padding: 8px;
+      border-radius: 10px;
+      min-height: 96px;
+      box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.4);
+    }
+
+    .rack-slot {
+      width: 100%;
+      height: 80px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.04);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      transition: background 0.12s, outline 0.12s;
+    }
+
+    .rack-slot .tile {
+      width: 100%;
+      height: 100%;
+      max-width: 56px;
+      max-height: 80px;
+    }
+
+    .portrait-hint {
+      display: none;
+      text-align: center;
+      font-size: 0.78rem;
+      color: var(--accent);
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.3);
+      border-radius: 10px;
+      padding: 5px 10px;
+      margin-bottom: 6px;
+    }
+
+    .rack-slot.drag-over {
+      background: rgba(245, 158, 11, 0.35);
+      outline: 2px dashed var(--accent);
+    }
+
+    /* Visuelle Einfüge-Markierung (links/rechts vom Ziel-Stein) */
+    .rack-slot.insert-left::before {
+      content: '';
+      position: absolute;
+      left: -5px;
+      top: 4px;
+      bottom: 4px;
+      width: 4px;
+      background: var(--accent);
+      border-radius: 4px;
+      box-shadow: 0 0 10px var(--accent);
+      z-index: 20;
+    }
+
+    .rack-slot.insert-right::after {
+      content: '';
+      position: absolute;
+      right: -5px;
+      top: 4px;
+      bottom: 4px;
+      width: 4px;
+      background: var(--accent);
+      border-radius: 4px;
+      box-shadow: 0 0 10px var(--accent);
+      z-index: 20;
+    }
+
+    /* Modals */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.8);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      padding: 1.5rem;
+    }
+
+    .modal-content {
+      background: #0f172a;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 20px;
+      max-width: 780px;
+      width: 100%;
+      max-height: 85vh;
+      overflow-y: auto;
+      padding: 2.5rem;
+      position: relative;
+      line-height: 1.65;
+    }
+
+    .modal-close {
+      position: sticky;
+      top: 0;
+      float: right;
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+      border-radius: 50%;
+      width: 36px;
+      height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.2rem;
+    }
+
+    .rules-section h2 {
+      color: var(--accent);
+      margin: 1.5rem 0 0.5rem;
+      font-size: 1.3rem;
+    }
+
+    .rules-section h2:first-of-type {
+      margin-top: 0.5rem;
+    }
+
+    .rules-section ul {
+      margin-left: 1.5rem;
+      color: #cbd5e1;
+    }
+
+    .rules-section li {
+      margin-bottom: 0.4rem;
+    }
+
+    .example-tiles {
+      display: flex;
+      gap: 8px;
+      margin: 12px 0;
+      flex-wrap: wrap;
+    }
+
+    .example-tiles .tile {
+      width: 44px;
+      height: 64px;
+      cursor: default;
+    }
+
+    .example-tiles .tile:hover { transform: none; }
+    .example-tiles .tile-number { font-size: 1.3rem; }
+
+    .score-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1.25rem 0 1.5rem;
+    }
+
+    .score-table th,
+    .score-table td {
+      padding: 0.7rem 1rem;
+      text-align: left;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .score-table th {
+      color: var(--text-muted);
+      font-size: 0.85rem;
+      text-transform: uppercase;
+    }
+
+    .round-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+    }
+
+    /* Toast Benachrichtigungen */
+    #toast-container {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 2000;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .toast {
+      background: #1e293b;
+      border-left: 4px solid var(--accent);
+      color: #fff;
+      padding: 0.8rem 1.2rem;
+      border-radius: 8px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+      font-size: 0.9rem;
+      animation: slideIn 0.25s ease;
+    }
+
+    @keyframes slideIn {
+      from { transform: translateX(100%); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+
+    /* Hochformat auf dem Handy */
+    @media (max-width: 760px) and (orientation: portrait) {
+      header {
+        padding: 0.6rem 0.9rem;
+      }
+
+      .logo {
+        font-size: 1.15rem;
+      }
+
+      .logo span {
+        font-size: 0.78rem;
+      }
+
+      .nav-buttons {
+        gap: 6px;
+      }
+
+      .nav-buttons button,
+      .my-score-pill {
+        padding: 0.4rem 0.65rem;
+        font-size: 0.78rem;
+      }
+
+      #lobby-screen {
+        padding: 1rem;
+      }
+
+      .lobby-card {
+        padding: 1.5rem 1.2rem;
+      }
+
+      .lobby-card h1 {
+        font-size: 1.7rem;
+      }
+
+      #game-table {
+        padding: 0.6rem 0.6rem 1rem;
+      }
+
+      .portrait-hint {
+        display: block;
+      }
+
+      .opponents-top {
+        margin-bottom: 0.45rem;
+      }
+
+      .middle-row {
+        flex-direction: column;
+        gap: 0.5rem;
+      }
+
+      .player-badge {
+        padding: 0.45rem 0.8rem;
+        min-width: 0;
+        width: 100%;
+        max-width: 260px;
+        gap: 8px;
+      }
+
+      .avatar {
+        width: 30px;
+        height: 30px;
+        font-size: 0.9rem;
+      }
+
+      .center-board {
+        gap: 0.75rem;
+        padding: 0.75rem 0.9rem;
+        border-radius: 16px;
+        width: 100%;
+      }
+
+      .deck-pile {
+        width: 48px;
+        height: 68px;
+        font-size: 1rem;
+      }
+
+      .discard-zone {
+        width: 54px;
+        height: 74px;
+      }
+
+      .tile {
+        width: 44px;
+        height: 64px;
+      }
+
+      .tile-number {
+        font-size: 1.3rem;
+      }
+
+      .tile-joker-label {
+        font-size: 0.5rem;
+      }
+
+      .action-bar {
+        gap: 6px;
+      }
+
+      .action-bar button {
+        padding: 0.45rem 0.75rem;
+        font-size: 0.8rem;
+      }
+
+      .turn-banner {
+        font-size: 0.8rem;
+        padding: 0.4rem 0.8rem;
+        width: 100%;
+        text-align: center;
+      }
+
+      .istaka {
+        min-width: 560px;
+        padding: 10px 10px;
+        gap: 8px;
+      }
+
+      .istaka-row {
+        gap: 4px;
+        padding: 6px;
+        min-height: 76px;
+      }
+
+      .rack-slot {
+        height: 64px;
+      }
+    }
+
+    /* Querformat auf Handy & kleinen Tablets: Alles komplett ohne Scrollen sichtbar */
+    @media (max-height: 560px) and (orientation: landscape),
+           (max-width: 960px) and (orientation: landscape) {
+      header {
+        padding: 4px max(10px, env(safe-area-inset-right)) 4px max(10px, env(safe-area-inset-left));
+      }
+
+      .logo {
+        font-size: 1rem;
+        gap: 6px;
+      }
+
+      .logo span {
+        font-size: 0.72rem;
+        padding: 1px 6px;
+      }
+
+      .nav-buttons {
+        gap: 6px;
+      }
+
+      .nav-buttons button,
+      .my-score-pill {
+        padding: 3px 9px;
+        font-size: 0.75rem;
+        border-radius: 6px;
+      }
+
+      #lobby-screen {
+        padding: 0.6rem 1rem;
+      }
+
+      .lobby-card {
+        padding: 1rem 1.4rem;
+        max-width: 540px;
+      }
+
+      .lobby-card h1 {
+        font-size: 1.4rem;
+        margin-bottom: 0.25rem;
+      }
+
+      .lobby-card p {
+        font-size: 0.85rem;
+        margin-bottom: 0.9rem;
+      }
+
+      .input-group {
+        margin-bottom: 0.8rem;
+        gap: 6px;
+      }
+
+      input[type="text"] {
+        padding: 0.5rem 0.8rem;
+        font-size: 0.9rem;
+      }
+
+      .divider {
+        margin: 0.8rem 0;
+      }
+
+      #game-table {
+        padding: 4px max(8px, env(safe-area-inset-right)) 6px max(8px, env(safe-area-inset-left));
+        height: calc(100dvh - 34px);
+        max-width: 100%;
+        justify-content: space-between;
+        overflow: hidden;
+      }
+
+      .opponents-top {
+        margin-bottom: 2px;
+      }
+
+      .middle-row {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        flex: 0 1 auto;
+      }
+
+      .player-badge {
+        padding: 4px 8px;
+        border-radius: 10px;
+        min-width: 0;
+        gap: 6px;
+      }
+
+      .avatar {
+        width: 24px;
+        height: 24px;
+        font-size: 0.75rem;
+      }
+
+      .player-name {
+        font-size: 0.75rem;
+        white-space: nowrap;
+        max-width: 96px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .player-status {
+        font-size: 0.65rem;
+        white-space: nowrap;
+      }
+
+      .center-board {
+        gap: clamp(8px, 2vw, 20px);
+        padding: 6px 14px;
+        border-radius: 14px;
+        flex-wrap: nowrap;
+      }
+
+      .board-slot {
+        gap: 3px;
+      }
+
+      .slot-label {
+        font-size: 0.58rem;
+        letter-spacing: 0.5px;
+      }
+
+      .deck-pile {
+        width: 38px;
+        height: 52px;
+        font-size: 0.9rem;
+        border-radius: 6px;
+        box-shadow: 0 3px 0 #94a3b8, 0 5px 10px rgba(0, 0, 0, 0.4);
+      }
+
+      .discard-zone {
+        width: 42px;
+        height: 56px;
+        border-radius: 7px;
+      }
+
+      .center-board .tile,
+      #drag-ghost .tile {
+        width: 36px;
+        height: 50px;
+        border-radius: 6px;
+        box-shadow: 0 2px 0 var(--tile-shadow), 0 4px 8px rgba(0, 0, 0, 0.35);
+      }
+
+      .player-area {
+        margin-top: 2px;
+        gap: 4px;
+        width: 100%;
+      }
+
+      .action-bar {
+        gap: 5px;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        width: 100%;
+        justify-content: flex-start;
+        justify-content: safe center;
+      }
+
+      .action-bar button {
+        padding: 4px 8px;
+        font-size: 0.72rem;
+        border-radius: 6px;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+
+      .turn-banner {
+        padding: 3px 9px;
+        font-size: 0.72rem;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+
+      .istaka-scroll {
+        max-width: 100%;
+        overflow: visible;
+        padding-bottom: 0;
+      }
+
+      .istaka {
+        width: 100%;
+        min-width: 0;
+        border-width: 2px;
+        border-radius: 10px;
+        padding: 5px 6px;
+        gap: 4px;
+      }
+
+      .istaka-row {
+        grid-template-columns: repeat(14, minmax(0, 1fr));
+        gap: 3px;
+        padding: 4px;
+        border-radius: 7px;
+        min-height: 0;
+      }
+
+      .rack-slot {
+        height: clamp(42px, 14.5dvh, 64px);
+        border-radius: 5px;
+      }
+
+      .rack-slot .tile {
+        border-radius: 5px;
+        box-shadow: 0 2px 0 var(--tile-shadow), 0 3px 6px rgba(0, 0, 0, 0.35);
+      }
+
+      .tile.selected {
+        transform: translateY(-5px);
+      }
+
+      .tile:hover {
+        transform: none;
+      }
+
+      .tile-number {
+        font-size: clamp(0.92rem, 3.6dvh, 1.35rem);
+      }
+
+      .tile-dot {
+        width: 5px;
+        height: 5px;
+        margin-top: 3px;
+      }
+
+      .tile-joker-label {
+        font-size: 0.42rem;
+        margin-top: 2px;
+      }
+
+      .tile.is-okey::after {
+        top: 1px;
+        right: 3px;
+        font-size: 0.55rem;
+      }
+
+      .modal-content {
+        padding: 1.2rem;
+        max-height: 92dvh;
+      }
+
+      #toast-container {
+        bottom: 8px;
+        right: 8px;
+      }
+
+      .toast {
+        padding: 0.45rem 0.75rem;
+        font-size: 0.78rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo">OKEY <span>ONLINE</span></div>
+    <div class="nav-buttons">
+      <div class="my-score-pill" id="my-score-pill">Deine Punkte: 20</div>
+      <button class="btn-secondary" onclick="toggleRules(true)">📖 Spielregeln</button>
+      <button class="btn-secondary" id="btn-leave" style="display:none;" onclick="location.reload()">🚪 Verlassen</button>
+    </div>
+  </header>
+
+  <!-- LOBBY & MULTIPLAYER SETUP -->
+  <main id="lobby-screen">
+    <div class="lobby-card">
+      <h1>Okey Spielen</h1>
+      <p>Spiele den türkischen Brettspiel-Klassiker direkt im Browser – allein gegen Bots oder online per Raum-Code mit deinen Freunden.</p>
+      <div class="input-group">
+        <label for="player-name">Dein Spielername</label>
+        <input type="text" id="player-name" placeholder="z.B. Mehmet, Anna..." maxlength="15" value="Spieler 1">
+      </div>
+      <button class="btn-primary" style="width: 100%; margin-bottom: 10px;" onclick="createOnlineRoom()">
+        🌐 Online-Raum für Freunde erstellen
+      </button>
+      <div class="join-row">
+        <input type="text" id="join-code-input" placeholder="Raum-Code eingeben...">
+        <button class="btn-secondary" onclick="joinOnlineRoom()">Beitreten</button>
+      </div>
+      <div class="divider">ODER SOFORT STARTEN</div>
+      <button class="btn-secondary" style="width: 100%;" onclick="startSoloGame()">
+        🤖 Alleine gegen 3 KI-Gegner spielen
+      </button>
+
+      <!-- Warteraum für Online-Lobby -->
+      <div id="waiting-room">
+        <p style="margin-bottom: 5px; color: #fff; font-weight: 600;">Teile diesen Code mit deinen Freunden:</p>
+        <div class="room-code-box">
+          <span id="display-room-code">Lädt...</span>
+          <div style="display:flex; gap:6px;">
+            <button class="btn-secondary" style="padding: 4px 10px; font-size: 0.8rem;" onclick="copyRoomCode()">Code</button>
+            <button class="btn-primary" style="padding: 4px 10px; font-size: 0.8rem;" onclick="copyInviteLink()">Link kopieren</button>
+          </div>
+        </div>
+        <div id="connection-status" style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 8px;">Verbinde mit Server...</div>
+        <ul class="player-list" id="lobby-player-list"></ul>
+        <button class="btn-primary" id="btn-start-online" style="width: 100%; display:none;" onclick="hostStartGame()">
+          Spiel starten (fehlende Plätze mit Bots füllen)
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <!-- SPIELTISCH -->
+  <section id="game-table">
+    <div class="portrait-hint">📱 Tipp: Dreh dein Handy ins Querformat – dort passt das gesamte Brett komplett auf den Bildschirm!</div>
+    <!-- Gegner Oben (Platz 2) -->
+    <div class="opponents-top">
+      <div class="player-badge" id="badge-2">
+        <div class="avatar">2</div>
+        <div class="player-info">
+          <span class="player-name" id="name-2">Gegner 2</span>
+          <span class="player-status" id="status-2">14 Steine · 20 Pkt.</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Mitte: Gegner Links (3), Tischmitte, Gegner Rechts (1) -->
+    <div class="middle-row">
+      <div class="player-badge" id="badge-3">
+        <div class="avatar">3</div>
+        <div class="player-info">
+          <span class="player-name" id="name-3">Gegner 3</span>
+          <span class="player-status" id="status-3">14 Steine · 20 Pkt.</span>
+        </div>
+      </div>
+
+      <div class="center-board">
+        <!-- Linker Abwurf (von Gegner 3) -->
+        <div class="board-slot">
+          <span class="slot-label">Links (Ziehen)</span>
+          <div class="discard-zone" id="left-discard" title="Klicken oder auf dein Brett ziehen"></div>
+        </div>
+        <!-- Indikator Stein -->
+        <div class="board-slot">
+          <span class="slot-label">Anzeiger</span>
+          <div id="indicator-slot"></div>
+        </div>
+        <!-- Nachziehstapel -->
+        <div class="board-slot">
+          <span class="slot-label">Stapel</span>
+          <div class="deck-pile" id="deck-pile" onclick="drawFromDeck()" title="Klicken, um einen verdeckten Stein zu ziehen">
+            <span id="deck-count">48</span>
+          </div>
+        </div>
+        <!-- Eigener Abwurf (nach rechts) -->
+        <div class="board-slot">
+          <span class="slot-label">Dein Abwurf</span>
+          <div class="discard-zone" id="my-discard" title="Stein hierher ziehen zum Abwerfen"></div>
+        </div>
+      </div>
+
+      <div class="player-badge" id="badge-1">
+        <div class="avatar">1</div>
+        <div class="player-info">
+          <span class="player-name" id="name-1">Gegner 1</span>
+          <span class="player-status" id="status-1">14 Steine · 20 Pkt.</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Eigener Bereich & Istaka -->
+    <div class="player-area">
+      <div class="action-bar">
+        <div class="turn-banner" id="turn-banner">Warte auf Spielstart...</div>
+        <button class="btn-secondary" onclick="sortRackBySeries()">🎨 Nach Farben &amp; Reihen</button>
+        <button class="btn-secondary" onclick="sortRackByGroups()">🔢 Nach Zahlen &amp; Gruppen</button>
+        <button class="btn-primary" id="btn-discard" onclick="discardSelectedTile()" disabled>🗑️ Ausgewählten Stein abwerfen</button>
+        <button class="btn-primary" id="btn-win" style="background: #10b981; color: #fff;" onclick="declareWin()" disabled>🏆 Okey! (Gewinn prüfen)</button>
+      </div>
+      <div class="istaka-scroll">
+        <div class="istaka" id="istaka">
+          <div class="istaka-row" id="rack-row-0"></div>
+          <div class="istaka-row" id="rack-row-1"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Schwebender Drag-Stein für flüssiges Drag & Drop -->
+  <div id="drag-ghost"></div>
+
+  <!-- REGELWERK MODAL -->
+  <div class="modal-overlay" id="rules-modal">
+    <div class="modal-content rules-section">
+      <button class="modal-close" onclick="toggleRules(false)">✕</button>
+      <h1>📖 Offizielle Okey-Spielregeln</h1>
+      <p style="color: var(--text-muted); margin-top: 4px;">Alles, was du wissen musst, um deine Freunde am Tisch zu schlagen.</p>
+      <h2>1. Ziel des Spiels &amp; Spielmaterial</h2>
+      <ul>
+        <li>Okey wird mit <strong>106 Spielsteinen</strong> gespielt: Die Zahlen <strong>1 bis 13</strong> existieren jeweils zweimal in vier Farben (Rot, Blau, Schwarz, Gelb) = 104 Steine. Dazu kommen <strong>2 falsche Joker</strong> (ohne Zahl).</li>
+        <li>Jeder Spieler erhält ein Holzbrett (<em>Istaka</em>) mit <strong>14 Steinen</strong>. Der Startspieler bekommt <strong>15 Steine</strong> und beginnt, indem er einen Stein abwirft.</li>
+        <li><strong>Ziel:</strong> Ordne alle 14 Steine auf deinem Brett in gültige Kombinationen (Reihen oder Gruppen) und lege deinen 15. Stein mit einer Lücke abseits, um mit „Okey!“ zu gewinnen.</li>
+      </ul>
+      <h2>2. Der „Anzeiger“ &amp; der „Okey“ (Joker)</h2>
+      <ul>
+        <li>Zu Beginn wird ein Stein offen in die Mitte gelegt – das ist der <strong>Anzeiger (Gösterge)</strong>.</li>
+        <li>Der Stein mit der <strong>nächsthöheren Zahl in derselben Farbe</strong> ist für diese Runde der <strong>Okey (Joker)</strong>. (Folgt auf eine 13, ist die 1 derselben Farbe der Okey).</li>
+        <li><strong>Beispiel:</strong> Liegt eine <em>Blaue 7</em> als Anzeiger, sind beide <em>Blauen 8er</em> in dieser Runde der Okey und ersetzen jeden beliebigen Stein!</li>
+        <li>Die 2 <strong>falschen Joker</strong> (Sahte Okey) nehmen exakt den Wert und die Farbe des aktuellen Okeys an (im Beispiel oben also den Wert einer Blauen 8).</li>
+      </ul>
+      <h2>3. Gültige Kombinationen</h2>
+      <p>Alle 14 Steine müssen restlos in Kombinationen aus <strong>mindestens 3 Steinen</strong> aufgeteilt sein (zwischen einzelnen Kombinationen muss mindestens 1 leeres Feld auf dem Brett frei bleiben!):</p>
+      <ul>
+        <li><strong>Straßen / Reihen (Seri):</strong> Mindestens 3 aufeinanderfolgende Zahlen derselben Farbe. Die 1 darf hinter die 13 gelegt werden (z. B. 12–13–1), aber nicht weitergeführt werden (13–1–2 ist ungültig).</li>
+      </ul>
+      <div class="example-tiles">
+        <div class="tile red"><span class="tile-number">4</span><span class="tile-dot"></span></div>
+        <div class="tile red"><span class="tile-number">5</span><span class="tile-dot"></span></div>
+        <div class="tile red"><span class="tile-number">6</span><span class="tile-dot"></span></div>
+        <div class="tile red"><span class="tile-number">7</span><span class="tile-dot"></span></div>
+      </div>
+      <ul>
+        <li><strong>Gruppen / Sätze (Per):</strong> 3 oder 4 Steine mit derselben Zahl, aber in <strong>unterschiedlichen Farben</strong> (keine doppelte Farbe erlaubt).</li>
+      </ul>
+      <div class="example-tiles">
+        <div class="tile red"><span class="tile-number">9</span><span class="tile-dot"></span></div>
+        <div class="tile blue"><span class="tile-number">9</span><span class="tile-dot"></span></div>
+        <div class="tile black"><span class="tile-number">9</span><span class="tile-dot"></span></div>
+      </div>
+      <h2>4. Spielzug-Ablauf</h2>
+      <ul>
+        <li>Gespielt wird gegen den Uhrzeigersinn (nach rechts).</li>
+        <li><strong>1. Ziehen:</strong> Nimm entweder einen verdeckten Stein vom Stapel in der Mitte <em>oder</em> den letzten abgeworfenen Stein deines linken Nachbarn.</li>
+        <li><strong>2. Sortieren &amp; Abwerfen:</strong> Ordne deine 15 Steine auf dem Brett und wirf 1 Stein auf deinen rechten Abwurfstapel ab.</li>
+      </ul>
+      <h2>5. Sonderregel: Pärchen (Çifte) &amp; Okey-Abwurf</h2>
+      <ul>
+        <li><strong>7 Pärchen:</strong> Statt Reihen/Gruppen kannst du auch 7 identische Paare sammeln (gleiche Zahl &amp; gleiche Farbe, jeweils mit mindestens 1 Lücke getrennt).</li>
+        <li><strong>Punktewertung:</strong> Jeder Spieler startet mit 20 Punkten. Ein normaler Sieg zieht den Verlierern 2 Punkte ab. Wirft man den <strong>Okey als letzten Stein</strong> ab oder gewinnt mit <strong>7 Pärchen</strong>, werden 4 Punkte abgezogen!</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- RUNDENENDE MODAL -->
+  <div class="modal-overlay" id="round-modal">
+    <div class="modal-content" style="max-width: 560px;">
+      <h1 id="round-modal-title">🏆 Runde beendet</h1>
+      <p id="round-modal-subtitle" style="color: var(--text-muted); margin-top: 6px;"></p>
+      <table class="score-table">
+        <thead>
+          <tr>
+            <th>Spieler</th>
+            <th>Punkte</th>
+          </tr>
+        </thead>
+        <tbody id="round-score-body"></tbody>
+      </table>
+      <div class="round-actions">
+        <button class="btn-secondary" onclick="location.reload()">Zur Lobby</button>
+        <button class="btn-primary" id="btn-next-round" onclick="startNextRound()">Nächste Runde starten</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-container"></div>
+
+  <script>
+    /* ==========================================
+       SPIELZUSTAND & LOGIK
+       ========================================== */
+    const COLORS = ['red', 'blue', 'black', 'yellow'];
+    let peer = null;
+    let connections = [];
+    let hostConn = null;
+    let isHost = true;
+    let isOnline = false;
+    let mySeatIndex = 0;
+    let pendingAction = false;
+    let botTimer = null;
+
+    let gameState = {
+      players: [],
+      deck: [],
+      deckCount: 0,
+      indicator: null,
+      okeyTile: null,
+      currentTurn: 0,
+      turnPhase: 'DRAW',
+      started: false,
+      roundOver: false,
+      roundNumber: 0
+    };
+
+    // Lokales Brett (28 Slots: 0-13 obere Reihe, 14-27 untere Reihe)
+    let myRack = new Array(28).fill(null);
+    let selectedSlot = null;
+
+    // Custom Pointer Drag & Drop State (Maus + Touch)
+    let dragState = {
+      active: false,
+      sourceType: null, // 'rack' oder 'left-discard'
+      fromSlot: null,
+      startX: 0,
+      startY: 0,
+      moved: false,
+      tile: null,
+      sourceEl: null,
+      dropTargetSlot: null,
+      dropMode: null // 'empty' | 'left' | 'right'
+    };
+
+    /* ==========================================
+       HILFSFUNKTIONEN & UI
+       ========================================== */
+    function showToast(msg) {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      el.className = 'toast';
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 3500);
+    }
+
+    function toggleRules(show) {
+      document.getElementById('rules-modal').style.display = show ? 'flex' : 'none';
+    }
+
+    function copyRoomCode() {
+      const code = document.getElementById('display-room-code').textContent;
+      copyTextWithToast(code, 'Raum-Code in die Zwischenablage kopiert!');
+    }
+
+    function copyInviteLink() {
+      const code = document.getElementById('display-room-code').textContent;
+      if (!code || code === 'Lädt...') return;
+      const url = new URL(window.location.href);
+      url.searchParams.set('room', code);
+      copyTextWithToast(url.toString(), 'Einladungslink kopiert! Einfach an Freunde senden.');
+    }
+
+    function copyTextWithToast(text, successMsg) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text)
+          .then(() => showToast(successMsg))
+          .catch(() => fallbackCopyText(text, successMsg));
+      } else {
+        fallbackCopyText(text, successMsg);
+      }
+    }
+
+    function fallbackCopyText(text, successMsg = 'Kopiert!') {
+      const input = document.createElement('input');
+      input.value = text;
+      document.body.appendChild(input);
+      input.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg);
+      } catch {
+        showToast('Bitte manuell kopieren: ' + text);
+      }
+      input.remove();
+    }
+
+    function isOkeyTile(tile, okeyTile = gameState.okeyTile) {
+      return !!(tile && okeyTile && !tile.isFalseJoker &&
+        tile.color === okeyTile.color && tile.number === okeyTile.number);
+    }
+
+    function createTileElement(tile, isIndicator = false) {
+      if (!tile) return null;
+      const div = document.createElement('div');
+      div.className = `tile ${tile.isFalseJoker ? 'false-joker' : tile.color}`;
+      if (!isIndicator && isOkeyTile(tile)) {
+        div.classList.add('is-okey');
+      }
+      if (tile.isFalseJoker) {
+        div.innerHTML = `<span class="tile-number">★</span><span class="tile-joker-label">JOKER</span>`;
+      } else {
+        div.innerHTML = `<span class="tile-number">${tile.number}</span><span class="tile-dot"></span>`;
+      }
+      return div;
+    }
+
+    /* ==========================================
+       FLÜSSIGES DRAG & DROP + EINFÜGEN ZWISCHEN STEINEN
+       ========================================== */
+    function clearDropHighlights() {
+      document.querySelectorAll('.rack-slot').forEach(s => {
+        s.classList.remove('drag-over', 'insert-left', 'insert-right');
+      });
+      const myDiscard = document.getElementById('my-discard');
+      if (myDiscard) myDiscard.classList.remove('drop-active');
+    }
+
+    function resetDragVisuals() {
+      const ghost = document.getElementById('drag-ghost');
+      ghost.style.display = 'none';
+      if (dragState.sourceEl) dragState.sourceEl.style.opacity = '1';
+      clearDropHighlights();
+      dragState.active = false;
+      dragState.moved = false;
+      dragState.sourceEl = null;
+    }
+
+    function startTileDrag(e, sourceType, fromSlot, tile, sourceEl) {
+      if (e.button !== undefined && e.button !== 0) return;
+      e.preventDefault();
+      dragState = {
+        active: true,
+        sourceType: sourceType,
+        fromSlot: fromSlot,
+        startX: e.clientX,
+        startY: e.clientY,
+        moved: false,
+        tile: tile,
+        sourceEl: sourceEl,
+        dropTargetSlot: null,
+        dropMode: null
+      };
+    }
+
+    document.addEventListener('pointermove', (e) => {
+      if (!dragState.active) return;
+      const dx = e.clientX - dragState.startX;
+      const dy = e.clientY - dragState.startY;
+      if (!dragState.moved && Math.hypot(dx, dy) > 6) {
+        dragState.moved = true;
+        if (dragState.sourceEl) dragState.sourceEl.style.opacity = '0.25';
+        const ghost = document.getElementById('drag-ghost');
+        ghost.innerHTML = '';
+        const clone = createTileElement(dragState.tile);
+        ghost.appendChild(clone);
+        ghost.style.display = 'block';
+      }
+      if (dragState.moved) {
+        const ghost = document.getElementById('drag-ghost');
+        ghost.style.left = e.clientX + 'px';
+        ghost.style.top = e.clientY + 'px';
+        clearDropHighlights();
+        dragState.dropTargetSlot = null;
+        dragState.dropMode = null;
+
+        const elemBelow = document.elementFromPoint(e.clientX, e.clientY);
+        if (elemBelow) {
+          const slotEl = elemBelow.closest('.rack-slot');
+          const discardEl = elemBelow.closest('#my-discard');
+          if (slotEl) {
+            const targetIdx = parseInt(slotEl.dataset.index, 10);
+            dragState.dropTargetSlot = targetIdx;
+            if (myRack[targetIdx] === null || (dragState.sourceType === 'rack' && targetIdx === dragState.fromSlot)) {
+              slotEl.classList.add('drag-over');
+              dragState.dropMode = 'empty';
+            } else {
+              const rect = slotEl.getBoundingClientRect();
+              const isLeftHalf = (e.clientX - rect.left) < (rect.width / 2);
+              if (isLeftHalf) {
+                slotEl.classList.add('insert-left');
+                dragState.dropMode = 'left';
+              } else {
+                slotEl.classList.add('insert-right');
+                dragState.dropMode = 'right';
+              }
+            }
+          } else if (discardEl && dragState.sourceType === 'rack') {
+            discardEl.classList.add('drop-active');
+          }
+        }
+      }
+    });
+
+    document.addEventListener('pointerup', (e) => {
+      if (!dragState.active) return;
+      const wasMoved = dragState.moved;
+      const sourceType = dragState.sourceType;
+      const fromSlot = dragState.fromSlot;
+      const dropMode = dragState.dropMode;
+      resetDragVisuals();
+
+      if (wasMoved) {
+        const elemBelow = document.elementFromPoint(e.clientX, e.clientY);
+        if (elemBelow) {
+          const slotEl = elemBelow.closest('.rack-slot');
+          const discardEl = elemBelow.closest('#my-discard');
+          if (sourceType === 'rack') {
+            if (slotEl) {
+              const targetIdx = parseInt(slotEl.dataset.index, 10);
+              selectedSlot = null;
+              if (dropMode === 'left' || dropMode === 'right') {
+                insertTileWithShift(fromSlot, targetIdx, dropMode);
+              } else {
+                swapRackSlots(fromSlot, targetIdx);
+              }
+            } else if (discardEl) {
+              selectedSlot = fromSlot;
+              discardSelectedTile();
+            }
+          } else if (sourceType === 'left-discard' && slotEl) {
+            const targetIdx = parseInt(slotEl.dataset.index, 10);
+            drawFromLeftDiscard({ slot: targetIdx, mode: dropMode });
+          }
+        }
+      } else {
+        if (sourceType === 'rack') {
+          selectedSlot = (selectedSlot === fromSlot) ? null : fromSlot;
+          renderRack();
+        } else if (sourceType === 'left-discard') {
+          drawFromLeftDiscard();
+        }
+      }
+    });
+
+    document.addEventListener('pointercancel', () => {
+      if (dragState.active) resetDragVisuals();
+    });
+
+    window.addEventListener('blur', () => {
+      if (dragState.active) resetDragVisuals();
+    });
+
+    /* ==========================================
+       INTELLIGENTES EINSCHIEBEN (KORRIGIERTE SHIFT-LOGIK)
+       ========================================== */
+    function placeTileWithShiftInRack(tile, targetIdx, side, fallbackFromIdx = null) {
+      const rowStart = Math.floor(targetIdx / 14) * 14;
+      const rowEnd = rowStart + 13;
+
+      if (myRack[targetIdx] === null) {
+        myRack[targetIdx] = tile;
+        renderRack();
+        return true;
+      }
+
+      if (side === 'left') {
+        if (targetIdx - 1 >= rowStart && myRack[targetIdx - 1] === null) {
+          myRack[targetIdx - 1] = tile;
+          renderRack();
+          return true;
+        }
+        let freeLeft = -1;
+        for (let i = targetIdx - 1; i >= rowStart; i--) {
+          if (myRack[i] === null) { freeLeft = i; break; }
+        }
+        let freeRight = -1;
+        for (let i = targetIdx + 1; i <= rowEnd; i++) {
+          if (myRack[i] === null) { freeRight = i; break; }
+        }
+        const distLeft = freeLeft !== -1 ? (targetIdx - 1 - freeLeft) : Infinity;
+        const distRight = freeRight !== -1 ? (freeRight - targetIdx) : Infinity;
+
+        if (distLeft === Infinity && distRight === Infinity) {
+          if (fallbackFromIdx !== null) {
+            myRack[fallbackFromIdx] = tile;
+            swapRackSlots(fallbackFromIdx, targetIdx);
+            return true;
+          }
+          return false;
+        }
+        if (distRight <= distLeft) {
+          for (let i = freeRight; i > targetIdx; i--) {
+            myRack[i] = myRack[i - 1];
+          }
+          myRack[targetIdx] = tile;
+        } else {
+          for (let i = freeLeft; i < targetIdx - 1; i++) {
+            myRack[i] = myRack[i + 1];
+          }
+          myRack[targetIdx - 1] = tile;
+        }
+      } else {
+        // side === 'right'
+        if (targetIdx + 1 <= rowEnd && myRack[targetIdx + 1] === null) {
+          myRack[targetIdx + 1] = tile;
+          renderRack();
+          return true;
+        }
+        let freeRight = -1;
+        for (let i = targetIdx + 1; i <= rowEnd; i++) {
+          if (myRack[i] === null) { freeRight = i; break; }
+        }
+        let freeLeft = -1;
+        for (let i = targetIdx - 1; i >= rowStart; i--) {
+          if (myRack[i] === null) { freeLeft = i; break; }
+        }
+        const distRight = freeRight !== -1 ? (freeRight - (targetIdx + 1)) : Infinity;
+        const distLeft = freeLeft !== -1 ? (targetIdx - freeLeft) : Infinity;
+
+        if (distLeft === Infinity && distRight === Infinity) {
+          if (fallbackFromIdx !== null) {
+            myRack[fallbackFromIdx] = tile;
+            swapRackSlots(fallbackFromIdx, targetIdx);
+            return true;
+          }
+          return false;
+        }
+        if (distRight <= distLeft) {
+          for (let i = freeRight; i > targetIdx + 1; i--) {
+            myRack[i] = myRack[i - 1];
+          }
+          myRack[targetIdx + 1] = tile;
+        } else {
+          for (let i = freeLeft; i < targetIdx; i++) {
+            myRack[i] = myRack[i + 1];
+          }
+          myRack[targetIdx] = tile;
+        }
+      }
+
+      renderRack();
+      return true;
+    }
+
+    function insertTileWithShift(fromIdx, targetIdx, side) {
+      if (fromIdx === targetIdx || myRack[fromIdx] === null) return;
+      const tile = myRack[fromIdx];
+      myRack[fromIdx] = null;
+      placeTileWithShiftInRack(tile, targetIdx, side, fromIdx);
+    }
+
+    function insertNewTileAtPosition(tile, dropInfo) {
+      if (!tile) return;
+      if (!dropInfo || dropInfo.slot === null || dropInfo.slot === undefined) {
+        const emptyIdx = myRack.findIndex(s => s === null);
+        if (emptyIdx !== -1) myRack[emptyIdx] = tile;
+        renderRack();
+        return;
+      }
+      const targetIdx = dropInfo.slot;
+      if (myRack[targetIdx] === null || dropInfo.mode === 'empty') {
+        myRack[targetIdx] = tile;
+        renderRack();
+        return;
+      }
+      const placed = placeTileWithShiftInRack(tile, targetIdx, dropInfo.mode, null);
+      if (!placed) {
+        const emptyIdx = myRack.findIndex(s => s === null);
+        if (emptyIdx !== -1) myRack[emptyIdx] = tile;
+        renderRack();
+      }
+    }
+
+    /* ==========================================
+       STEIN-GENERATOR & OKEY-BERECHNUNG
+       ========================================== */
+    function generateDeck() {
+      const deck = [];
+      let idCounter = 1;
+      for (let set = 0; set < 2; set++) {
+        for (const color of COLORS) {
+          for (let num = 1; num <= 13; num++) {
+            deck.push({ id: idCounter++, color, number: num, isFalseJoker: false });
+          }
+        }
+      }
+      deck.push({ id: idCounter++, color: 'joker', number: 0, isFalseJoker: true });
+      deck.push({ id: idCounter++, color: 'joker', number: 0, isFalseJoker: true });
+      for (let i = deck.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [deck[i], deck[j]] = [deck[j], deck[i]];
+      }
+      return deck;
+    }
+
+    function determineOkey(indicator) {
+      const nextNum = indicator.number === 13 ? 1 : indicator.number + 1;
+      return { color: indicator.color, number: nextNum };
+    }
+
+    const PEER_OPTIONS = {
+      debug: 1,
+      pingInterval: 5000,
+      config: {
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:stun1.l.google.com:19302' },
+          { urls: 'stun:stun2.l.google.com:19302' },
+          { urls: 'stun:global.stun.twilio.com:3478' }
+        ]
+      }
+    };
+
+    let joinTimeout = null;
+
+    function setConnectionStatus(text, color = 'var(--text-muted)') {
+      const el = document.getElementById('connection-status');
+      if (el) {
+        el.textContent = text;
+        el.style.color = color;
+      }
+    }
+
+    function generateRoomId() {
+      // Nur eindeutig lesbare Zeichen (ohne 0/O, 1/I/L)
+      const chars = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+      let part = '';
+      for (let i = 0; i < 5; i++) {
+        part += chars[Math.floor(Math.random() * chars.length)];
+      }
+      return 'OKEY-' + part;
+    }
+
+    function normalizeRoomCode(raw) {
+      const cleaned = String(raw || '').trim().toUpperCase().replace(/\s+/g, '');
+      if (!cleaned) return '';
+      if (cleaned.startsWith('OKEY-')) return cleaned;
+      if (/^[A-Z0-9]{5}$/.test(cleaned)) return 'OKEY-' + cleaned;
+      return cleaned;
+    }
+
+    function destroyPeerIfAny() {
+      if (joinTimeout) {
+        clearTimeout(joinTimeout);
+        joinTimeout = null;
+      }
+      if (peer) {
+        try { peer.destroy(); } catch {}
+        peer = null;
+      }
+      connections = [];
+      hostConn = null;
+    }
+
+    // Automatisch wieder mit dem PeerJS-Server verbinden, falls Handy-Tab im Hintergrund war
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && peer && !peer.destroyed && peer.disconnected) {
+        setConnectionStatus('🟠 Stelle Serververbindung wieder her...', 'var(--accent)');
+        try { peer.reconnect(); } catch {}
+      }
+    });
+
+    // Raum-Code aus Einladungslink (?room=OKEY-XXXXX) automatisch vorbefüllen
+    window.addEventListener('DOMContentLoaded', () => {
+      const params = new URLSearchParams(window.location.search);
+      const roomParam = normalizeRoomCode(params.get('room'));
+      if (roomParam) {
+        const input = document.getElementById('join-code-input');
+        if (input) input.value = roomParam;
+        showToast(`Raum-Code ${roomParam} geladen! Gib deinen Namen ein und klicke auf „Beitreten“.`);
+      }
+    });
+
+    /* ==========================================
+       SOLO & MULTIPLAYER LOBBY (PEERJS)
+       ========================================== */
+    function startSoloGame() {
+      destroyPeerIfAny();
+      isOnline = false;
+      isHost = true;
+      mySeatIndex = 0;
+      const name = document.getElementById('player-name').value.trim() || 'Du';
+      gameState.players = [
+        { id: 'local', name: name, isBot: false, rack: [], lastDiscard: null, score: 20 },
+        { id: 'bot1', name: 'Bot Emre', isBot: true, rack: [], lastDiscard: null, score: 20 },
+        { id: 'bot2', name: 'Bot Selin', isBot: true, rack: [], lastDiscard: null, score: 20 },
+        { id: 'bot3', name: 'Bot Can', isBot: true, rack: [], lastDiscard: null, score: 20 }
+      ];
+      gameState.roundNumber = 0;
+      initMatchAsHost();
+    }
+
+    function createOnlineRoom(retryCount = 0) {
+      if (typeof Peer === 'undefined') {
+        return showToast('PeerJS konnte nicht geladen werden. Prüfe Internetverbindung oder AdBlocker!');
+      }
+      destroyPeerIfAny();
+      const name = document.getElementById('player-name').value.trim() || 'Host';
+      isOnline = true;
+      isHost = true;
+      mySeatIndex = 0;
+      const shortId = generateRoomId();
+
+      document.getElementById('waiting-room').style.display = 'block';
+      document.getElementById('display-room-code').textContent = 'Lädt...';
+      document.getElementById('btn-start-online').style.display = 'none';
+      setConnectionStatus('🟠 Verbinde mit PeerJS-Server...', 'var(--accent)');
+
+      peer = new Peer(shortId, PEER_OPTIONS);
+
+      peer.on('open', (id) => {
+        document.getElementById('display-room-code').textContent = id;
+        document.getElementById('btn-start-online').style.display = 'block';
+        setConnectionStatus('🟢 Raum aktiv – Tab offen lassen, bis alle verbunden sind.', '#34d399');
+        if (!gameState.started) {
+          gameState.players = [{ id: id, name: name, isBot: false, rack: [], lastDiscard: null, score: 20 }];
+          gameState.roundNumber = 0;
+          updateLobbyList();
+        }
+        showToast('Online-Raum erstellt! Teile Code oder Link mit Freunden.');
+      });
+
+      peer.on('disconnected', () => {
+        if (!peer || peer.destroyed) return;
+        setConnectionStatus('🟠 Serververbindung kurz unterbrochen – verbinde neu...', 'var(--accent)');
+        setTimeout(() => {
+          if (peer && !peer.destroyed && peer.disconnected) {
+            try { peer.reconnect(); } catch {}
+          }
+        }, 1500);
+      });
+
+      peer.on('connection', (conn) => {
+        if (gameState.players.length >= 4 || gameState.started) {
+          conn.close();
+          return;
+        }
+        connections.push(conn);
+        conn.on('data', (data) => handleNetworkMessage(data, conn));
+        conn.on('close', () => handlePlayerDisconnect(conn));
+        conn.on('error', (err) => {
+          console.error('Host conn error:', err);
+        });
+      });
+
+      peer.on('error', (err) => {
+        console.error('Host peer error:', err);
+        if (err.type === 'unavailable-id' && retryCount < 3) {
+          createOnlineRoom(retryCount + 1);
+          return;
+        }
+        setConnectionStatus(`🔴 Fehler: ${err.type}`, '#f87171');
+        showToast(`Server-Fehler (${err.type}): Bitte erneut versuchen.`);
+      });
+    }
+
+    function handlePlayerDisconnect(conn) {
+      connections = connections.filter(c => c !== conn);
+      const seatIdx = gameState.players.findIndex(p => p.id === conn.peer);
+      if (seatIdx === -1) return;
+
+      if (!gameState.started) {
+        const leftName = gameState.players[seatIdx].name;
+        gameState.players.splice(seatIdx, 1);
+        updateLobbyList();
+        broadcastState();
+        showToast(`${leftName} hat die Lobby verlassen.`);
+      } else {
+        const p = gameState.players[seatIdx];
+        p.isBot = true;
+        if (!p.name.endsWith(' (Bot)')) p.name = `${p.name} (Bot)`;
+        showToast(`${p.name} hat getrennt – Bot übernimmt!`);
+        broadcastState();
+        renderTable();
+        if (!gameState.roundOver && gameState.currentTurn === seatIdx) {
+          checkBotTurn();
+        }
+      }
+    }
+
+    function joinOnlineRoom() {
+      if (typeof Peer === 'undefined') {
+        return showToast('PeerJS konnte nicht geladen werden. Prüfe Internetverbindung oder AdBlocker!');
+      }
+      const code = normalizeRoomCode(document.getElementById('join-code-input').value);
+      const name = document.getElementById('player-name').value.trim() || 'Gast';
+      if (!code) return showToast('Bitte gib einen Raum-Code ein.');
+      document.getElementById('join-code-input').value = code;
+
+      destroyPeerIfAny();
+      isOnline = true;
+      isHost = false;
+
+      document.getElementById('waiting-room').style.display = 'block';
+      document.getElementById('display-room-code').textContent = code;
+      document.getElementById('btn-start-online').style.display = 'none';
+      setConnectionStatus('🟠 Suche Raum und baue Verbindung auf...', 'var(--accent)');
+
+      peer = new Peer(PEER_OPTIONS);
+
+      joinTimeout = setTimeout(() => {
+        if (!hostConn || !hostConn.open) {
+          setConnectionStatus('🔴 Zeitüberschreitung – P2P-Verbindung blockiert oder Host offline.', '#f87171');
+          showToast('Zeitüberschreitung beim Verbinden. Evtl. blockiert ein Mobilfunk-/Firmennetz WebRTC.');
+        }
+      }, 12000);
+
+      peer.on('open', () => {
+        hostConn = peer.connect(code, { reliable: true });
+        hostConn.on('open', () => {
+          if (joinTimeout) { clearTimeout(joinTimeout); joinTimeout = null; }
+          setConnectionStatus('🟢 Mit Host verbunden – warte auf Spielstart...', '#34d399');
+          hostConn.send({ type: 'JOIN', name: name });
+          showToast('Verbunden! Warte darauf, dass der Host startet...');
+        });
+        hostConn.on('data', (data) => handleNetworkMessage(data));
+        hostConn.on('close', () => {
+          setConnectionStatus('🔴 Verbindung zum Host getrennt.', '#f87171');
+          showToast('Verbindung zum Host wurde getrennt.');
+        });
+        hostConn.on('error', (err) => {
+          console.error('Guest conn error:', err);
+          setConnectionStatus(`🔴 Verbindungsfehler: ${err.type || err.message}`, '#f87171');
+          showToast('Verbindungsfehler zum Host: ' + (err.type || err.message));
+        });
+      });
+
+      peer.on('error', (err) => {
+        if (joinTimeout) { clearTimeout(joinTimeout); joinTimeout = null; }
+        console.error('Guest peer error:', err);
+        if (err.type === 'peer-unavailable') {
+          setConnectionStatus('🔴 Raum nicht gefunden – ist der Host-Tab noch offen?', '#f87171');
+          showToast('Raum nicht gefunden! Code prüfen & sicherstellen, dass der Host noch online ist.');
+        } else if (err.type === 'network' || err.type === 'server-error' || err.type === 'socket-error' || err.type === 'socket-closed') {
+          setConnectionStatus(`🔴 PeerJS-Server nicht erreichbar (${err.type}).`, '#f87171');
+          showToast(`PeerJS-Server nicht erreichbar (${err.type}) – ggf. AdBlocker/Firewall prüfen.`);
+        } else {
+          setConnectionStatus(`🔴 Fehler: ${err.type}`, '#f87171');
+          showToast(`Verbindungsfehler (${err.type})`);
+        }
+      });
+    }
+
+    function updateLobbyList() {
+      const ul = document.getElementById('lobby-player-list');
+      ul.innerHTML = '';
+      gameState.players.forEach((p, idx) => {
+        const li = document.createElement('li');
+        const leftSpan = document.createElement('span');
+        leftSpan.appendChild(document.createTextNode(`Platz ${idx + 1}: `));
+        const strong = document.createElement('strong');
+        strong.textContent = p.name;
+        leftSpan.appendChild(strong);
+
+        const rightSpan = document.createElement('span');
+        rightSpan.textContent = idx === 0 ? '👑 Host' : '🟢 Bereit';
+
+        li.appendChild(leftSpan);
+        li.appendChild(rightSpan);
+        ul.appendChild(li);
+      });
+    }
+
+    function hostStartGame() {
+      const botNames = ['Bot Emre', 'Bot Selin', 'Bot Can'];
+      while (gameState.players.length < 4) {
+        const idx = gameState.players.length;
+        gameState.players.push({
+          id: 'bot' + idx,
+          name: botNames[idx - 1],
+          isBot: true,
+          rack: [],
+          lastDiscard: null,
+          score: 20
+        });
+      }
+      initMatchAsHost();
+    }
+
+    /* ==========================================
+       NETZWERK-SYNCHRONISATION (GEFILTERT PRO SPIELER)
+       ========================================== */
+    function buildClientStateForSeat(seatIdx) {
+      return {
+        players: gameState.players.map((p, idx) => ({
+          id: p.id,
+          name: p.name,
+          isBot: p.isBot,
+          rack: idx === seatIdx ? p.rack : [],
+          rackCount: p.rack.length,
+          lastDiscard: p.lastDiscard,
+          score: p.score
+        })),
+        deck: [],
+        deckCount: gameState.deck.length,
+        indicator: gameState.indicator,
+        okeyTile: gameState.okeyTile,
+        currentTurn: gameState.currentTurn,
+        turnPhase: gameState.turnPhase,
+        started: gameState.started,
+        roundOver: gameState.roundOver,
+        roundNumber: gameState.roundNumber
+      };
+    }
+
+    function broadcastState() {
+      if (!isOnline || !isHost) return;
+      connections.forEach((conn) => {
+        if (!conn.open) return;
+        const seatIdx = gameState.players.findIndex(p => p.id === conn.peer);
+        if (seatIdx === -1) return;
+        conn.send({
+          type: 'SYNC_STATE',
+          state: buildClientStateForSeat(seatIdx),
+          yourSeat: seatIdx
+        });
+      });
+    }
+
+    function broadcastMessage(payload) {
+      if (!isOnline || !isHost) return;
+      connections.forEach((conn) => {
+        if (conn.open) conn.send(payload);
+      });
+    }
+
+    let pendingDropInfo = null;
+
+    function handleNetworkMessage(data, conn = null) {
+      if (isHost) {
+        const senderSeat = conn ? gameState.players.findIndex(p => p.id === conn.peer) : -1;
+        if (data.type === 'JOIN') {
+          if (gameState.players.length >= 4 || gameState.started) return;
+          const safeName = String(data.name || 'Gast').trim().slice(0, 15) || 'Gast';
+          gameState.players.push({
+            id: conn.peer,
+            name: safeName,
+            isBot: false,
+            rack: [],
+            lastDiscard: null,
+            score: 20
+          });
+          updateLobbyList();
+          broadcastState();
+        } else if (data.type === 'ACTION_DRAW_DECK' && senderSeat !== -1) {
+          performDrawDeck(senderSeat);
+        } else if (data.type === 'ACTION_DRAW_LEFT' && senderSeat !== -1) {
+          performDrawLeft(senderSeat);
+        } else if (data.type === 'ACTION_DISCARD' && senderSeat !== -1) {
+          performDiscard(senderSeat, data.tile);
+        } else if (data.type === 'ACTION_WIN' && senderSeat !== -1) {
+          handleHostWinCheck(senderSeat, data.rackSlots, conn);
+        }
+      } else {
+        if (data.type === 'SYNC_STATE') {
+          const prevRound = gameState.roundNumber;
+          const prevCount = gameState.players[mySeatIndex]?.rack?.length || 0;
+          const firstStart = !gameState.started && data.state.started;
+          const newRoundStarted = data.state.started && data.state.roundNumber !== prevRound;
+
+          gameState = data.state;
+          mySeatIndex = data.yourSeat;
+          pendingAction = false;
+
+          if (!gameState.started) {
+            updateLobbyList();
+          } else {
+            if (firstStart || newRoundStarted) {
+              document.getElementById('round-modal').style.display = 'none';
+              loadMyInitialRack(gameState.players[mySeatIndex].rack);
+              switchToTableUI();
+            } else {
+              const newRack = gameState.players[mySeatIndex].rack;
+              if (newRack.length > prevCount) {
+                const newlyDrawn = newRack[newRack.length - 1];
+                insertNewTileAtPosition(newlyDrawn, pendingDropInfo);
+                pendingDropInfo = null;
+              }
+            }
+            renderTable();
+          }
+        } else if (data.type === 'ROUND_END') {
+          pendingAction = false;
+          if (data.scores) {
+            data.scores.forEach((sc, idx) => {
+              if (gameState.players[idx]) gameState.players[idx].score = sc;
+            });
+          }
+          renderTable();
+          showRoundModal(data.title, data.subtitle);
+        } else if (data.type === 'TOAST') {
+          pendingAction = false;
+          showToast(data.message);
+        }
+      }
+    }
+
+    /* ==========================================
+       SPIELABLAUF & SPIELZÜGE
+       ========================================== */
+    function initMatchAsHost() {
+      if (botTimer) {
+        clearTimeout(botTimer);
+        botTimer = null;
+      }
+      const deck = generateDeck();
+      const indicatorIdx = deck.findIndex(t => !t.isFalseJoker);
+      const indicator = deck.splice(indicatorIdx, 1)[0];
+
+      gameState.indicator = indicator;
+      gameState.okeyTile = determineOkey(indicator);
+      gameState.roundNumber += 1;
+      const startSeat = (gameState.roundNumber - 1) % 4;
+      gameState.currentTurn = startSeat;
+      gameState.turnPhase = 'DISCARD';
+      gameState.started = true;
+      gameState.roundOver = false;
+
+      for (let i = 0; i < 4; i++) {
+        const count = (i === startSeat) ? 15 : 14;
+        gameState.players[i].rack = deck.splice(0, count);
+        gameState.players[i].lastDiscard = null;
+      }
+      gameState.deck = deck;
+      gameState.deckCount = deck.length;
+
+      document.getElementById('round-modal').style.display = 'none';
+      loadMyInitialRack(gameState.players[mySeatIndex].rack);
+      switchToTableUI();
+      broadcastState();
+      renderTable();
+      checkBotTurn();
+    }
+
+    function startNextRound() {
+      if (!isHost) return;
+      initMatchAsHost();
+    }
+
+    function switchToTableUI() {
+      document.getElementById('lobby-screen').style.display = 'none';
+      document.getElementById('game-table').style.display = 'flex';
+      document.getElementById('btn-leave').style.display = 'inline-block';
+      document.getElementById('my-score-pill').style.display = 'inline-block';
+    }
+
+    function loadMyInitialRack(tiles) {
+      myRack = new Array(28).fill(null);
+      selectedSlot = null;
+      tiles.forEach((tile, index) => {
+        const slot = index < 8 ? index : 14 + (index - 8);
+        myRack[slot] = tile;
+      });
+      renderRack();
+    }
+
+    function drawFromDeck() {
+      if (gameState.roundOver || pendingAction) return;
+      if (gameState.currentTurn !== mySeatIndex || gameState.turnPhase !== 'DRAW') {
+        return showToast('Du bist gerade nicht mit Ziehen an der Reihe!');
+      }
+      if (isHost) {
+        performDrawDeck(mySeatIndex);
+      } else {
+        pendingAction = true;
+        hostConn.send({ type: 'ACTION_DRAW_DECK' });
+      }
+    }
+
+    function drawFromLeftDiscard(dropInfo = null) {
+      if (gameState.roundOver || pendingAction) return;
+      if (gameState.currentTurn !== mySeatIndex || gameState.turnPhase !== 'DRAW') {
+        return showToast('Du bist gerade nicht mit Ziehen an der Reihe!');
+      }
+      const leftSeat = (mySeatIndex + 3) % 4;
+      if (!gameState.players[leftSeat]?.lastDiscard) {
+        return showToast('Links liegt kein Stein zum Ziehen!');
+      }
+      if (isHost) {
+        performDrawLeft(mySeatIndex, dropInfo);
+      } else {
+        pendingAction = true;
+        pendingDropInfo = dropInfo;
+        hostConn.send({ type: 'ACTION_DRAW_LEFT' });
+      }
+    }
+
+    function discardSelectedTile() {
+      if (gameState.roundOver || pendingAction) return;
+      if (gameState.currentTurn !== mySeatIndex || gameState.turnPhase !== 'DISCARD') {
+        return showToast('Ziehe zuerst einen Stein, bevor du abwirfst!');
+      }
+      if (selectedSlot === null || !myRack[selectedSlot]) {
+        return showToast('Ziehe einen Stein auf „Dein Abwurf“ oder wähle ihn aus.');
+      }
+      const tile = myRack[selectedSlot];
+      myRack[selectedSlot] = null;
+      selectedSlot = null;
+      renderRack();
+
+      if (isHost) {
+        performDiscard(mySeatIndex, tile);
+      } else {
+        pendingAction = true;
+        hostConn.send({ type: 'ACTION_DISCARD', tile: tile });
+      }
+    }
+
+    function performDrawDeck(seat) {
+      if (gameState.roundOver || gameState.currentTurn !== seat || gameState.turnPhase !== 'DRAW') return;
+      if (gameState.deck.length === 0) {
+        finishRoundAsDraw();
+        return;
+      }
+      const drawn = gameState.deck.pop();
+      gameState.deckCount = gameState.deck.length;
+      gameState.players[seat].rack.push(drawn);
+      gameState.turnPhase = 'DISCARD';
+      if (seat === mySeatIndex) {
+        insertNewTileAtPosition(drawn, null);
+      }
+      broadcastState();
+      renderTable();
+    }
+
+    function performDrawLeft(seat, dropInfo = null) {
+      if (gameState.roundOver || gameState.currentTurn !== seat || gameState.turnPhase !== 'DRAW') return;
+      const leftSeat = (seat + 3) % 4;
+      const drawn = gameState.players[leftSeat].lastDiscard;
+      if (!drawn) return;
+      gameState.players[leftSeat].lastDiscard = null;
+      gameState.players[seat].rack.push(drawn);
+      gameState.turnPhase = 'DISCARD';
+      if (seat === mySeatIndex) {
+        insertNewTileAtPosition(drawn, dropInfo);
+      }
+      broadcastState();
+      renderTable();
+    }
+
+    function performDiscard(seat, tile) {
+      if (gameState.roundOver || gameState.currentTurn !== seat || gameState.turnPhase !== 'DISCARD') return;
+      if (!tile) return;
+      const pRack = gameState.players[seat].rack;
+      const idx = pRack.findIndex(t => t.id === tile.id);
+      if (idx === -1) return;
+      const [removedTile] = pRack.splice(idx, 1);
+
+      gameState.players[seat].lastDiscard = removedTile;
+      gameState.currentTurn = (seat + 1) % 4;
+      gameState.turnPhase = 'DRAW';
+      broadcastState();
+      renderTable();
+      checkBotTurn();
+    }
+
+    /* ==========================================
+       KI / BOT LOGIK
+       ========================================== */
+    function checkBotTurn() {
+      if (!isHost || gameState.roundOver) return;
+      const seat = gameState.currentTurn;
+      const currentPlayer = gameState.players[seat];
+      if (!currentPlayer || !currentPlayer.isBot) return;
+
+      if (gameState.turnPhase === 'DISCARD') {
+        botTimer = setTimeout(() => {
+          if (gameState.roundOver || gameState.currentTurn !== seat) return;
+          botDiscardStep(seat);
+        }, 900);
+        return;
+      }
+
+      botTimer = setTimeout(() => {
+        if (gameState.roundOver || gameState.currentTurn !== seat) return;
+        if (gameState.deck.length === 0) {
+          finishRoundAsDraw();
+          return;
+        }
+        const drawn = gameState.deck.pop();
+        gameState.deckCount = gameState.deck.length;
+        currentPlayer.rack.push(drawn);
+        gameState.turnPhase = 'DISCARD';
+        broadcastState();
+        renderTable();
+
+        botTimer = setTimeout(() => {
+          if (gameState.roundOver || gameState.currentTurn !== seat) return;
+          botDiscardStep(seat);
+        }, 900);
+      }, 900);
+    }
+
+    function botDiscardStep(seat) {
+      const currentPlayer = gameState.players[seat];
+      let discardIdx = currentPlayer.rack.findIndex(t =>
+        !t.isFalseJoker && !isOkeyTile(t)
+      );
+      if (discardIdx === -1) discardIdx = 0;
+      const discarded = currentPlayer.rack[discardIdx];
+      performDiscard(seat, discarded);
+    }
+
+    /* ==========================================
+       RENDERING (TISCH & ISTAKA)
+       ========================================== */
+    function renderTable() {
+      if (!gameState.players.length) return;
+      for (let rel = 1; rel <= 3; rel++) {
+        const absSeat = (mySeatIndex + rel) % 4;
+        const player = gameState.players[absSeat];
+        if (!player) continue;
+        const count = typeof player.rackCount === 'number' ? player.rackCount : player.rack.length;
+        document.getElementById(`name-${rel}`).textContent = player.name;
+        document.getElementById(`status-${rel}`).textContent = `${count} Steine · ${player.score} Pkt.`;
+        const badge = document.getElementById(`badge-${rel}`);
+        badge.classList.toggle('active-turn', !gameState.roundOver && gameState.currentTurn === absSeat);
+      }
+
+      const me = gameState.players[mySeatIndex];
+      if (me) {
+        document.getElementById('my-score-pill').textContent = `Deine Punkte: ${me.score}`;
+      }
+
+      const deckRemaining = isHost ? gameState.deck.length : gameState.deckCount;
+      document.getElementById('deck-count').textContent = deckRemaining;
+
+      const indSlot = document.getElementById('indicator-slot');
+      indSlot.innerHTML = '';
+      if (gameState.indicator) {
+        indSlot.appendChild(createTileElement(gameState.indicator, true));
+      }
+
+      const leftAbs = (mySeatIndex + 3) % 4;
+      const leftZone = document.getElementById('left-discard');
+      leftZone.innerHTML = '';
+      const leftTile = gameState.players[leftAbs]?.lastDiscard;
+      if (leftTile) {
+        const el = createTileElement(leftTile);
+        el.addEventListener('pointerdown', (e) => {
+          e.stopPropagation();
+          startTileDrag(e, 'left-discard', null, leftTile, el);
+        });
+        leftZone.appendChild(el);
+      }
+
+      const myZone = document.getElementById('my-discard');
+      myZone.innerHTML = '';
+      if (gameState.players[mySeatIndex]?.lastDiscard) {
+        myZone.appendChild(createTileElement(gameState.players[mySeatIndex].lastDiscard));
+      }
+
+      const banner = document.getElementById('turn-banner');
+      const btnDiscard = document.getElementById('btn-discard');
+      const btnWin = document.getElementById('btn-win');
+      const isMyTurn = !gameState.roundOver && gameState.currentTurn === mySeatIndex;
+
+      if (gameState.roundOver) {
+        banner.textContent = '🏁 Runde beendet';
+        btnDiscard.disabled = true;
+        btnWin.disabled = true;
+      } else if (isMyTurn) {
+        if (gameState.turnPhase === 'DRAW') {
+          banner.textContent = '🟢 Du bist dran! Ziehe vom Stapel oder ziehe den linken Stein aufs Brett.';
+          btnDiscard.disabled = true;
+          btnWin.disabled = true;
+        } else {
+          banner.textContent = '🟡 Sortiere per Drag & Drop (auch zwischen Steine) & wirf 1 Stein ab.';
+          btnDiscard.disabled = false;
+          btnWin.disabled = false;
+        }
+      } else {
+        const activeName = gameState.players[gameState.currentTurn]?.name || 'Gegner';
+        banner.textContent = `⏳ ${activeName} ist am Zug...`;
+        btnDiscard.disabled = true;
+        btnWin.disabled = true;
+      }
+    }
+
+    function renderRack() {
+      const row0 = document.getElementById('rack-row-0');
+      const row1 = document.getElementById('rack-row-1');
+      row0.innerHTML = '';
+      row1.innerHTML = '';
+
+      for (let i = 0; i < 28; i++) {
+        const slot = document.createElement('div');
+        slot.className = 'rack-slot';
+        slot.dataset.index = i;
+        slot.addEventListener('click', () => {
+          if (selectedSlot !== null && selectedSlot !== i) {
+            swapRackSlots(selectedSlot, i);
+            selectedSlot = null;
+            renderRack();
+          }
+        });
+
+        const tile = myRack[i];
+        if (tile) {
+          const tileEl = createTileElement(tile);
+          if (selectedSlot === i) tileEl.classList.add('selected');
+          tileEl.addEventListener('pointerdown', (e) => {
+            e.stopPropagation();
+            startTileDrag(e, 'rack', i, tile, tileEl);
+          });
+          slot.appendChild(tileEl);
+        }
+
+        if (i < 14) row0.appendChild(slot);
+        else row1.appendChild(slot);
+      }
+    }
+
+    function swapRackSlots(from, to) {
+      if (from === null || isNaN(from) || from === to) return;
+      const temp = myRack[to];
+      myRack[to] = myRack[from];
+      myRack[from] = temp;
+      renderRack();
+    }
+
+    /* ==========================================
+       AUTO-SORTIERUNG & GEWINN-PRÜFUNG
+       ========================================== */
+    function getSortKey(tile) {
+      if (isOkeyTile(tile)) return { color: 'zzz_okey', number: 99 };
+      if (tile.isFalseJoker && gameState.okeyTile) {
+        return { color: gameState.okeyTile.color, number: gameState.okeyTile.number };
+      }
+      return { color: tile.color, number: tile.number };
+    }
+
+    function sortRackBySeries() {
+      const tiles = myRack.filter(t => t !== null);
+      tiles.sort((a, b) => {
+        const ka = getSortKey(a);
+        const kb = getSortKey(b);
+        if (ka.color !== kb.color) return ka.color.localeCompare(kb.color);
+        return ka.number - kb.number;
+      });
+      loadMyInitialRack(tiles);
+      showToast('Nach Farben & Reihen sortiert!');
+    }
+
+    function sortRackByGroups() {
+      const tiles = myRack.filter(t => t !== null);
+      tiles.sort((a, b) => {
+        const ka = getSortKey(a);
+        const kb = getSortKey(b);
+        if (ka.number !== kb.number) return ka.number - kb.number;
+        return ka.color.localeCompare(kb.color);
+      });
+      loadMyInitialRack(tiles);
+      showToast('Nach Zahlen & Gruppen sortiert!');
+    }
+
+    function normalizeTileForCheck(tile, okeyTile) {
+      if (tile.isFalseJoker) {
+        return { color: okeyTile.color, number: okeyTile.number, isWild: false };
+      }
+      if (tile.color === okeyTile.color && tile.number === okeyTile.number) {
+        return { color: 'wild', number: 0, isWild: true };
+      }
+      return { color: tile.color, number: tile.number, isWild: false };
+    }
+
+    function isValidCombination(group, okeyTile = gameState.okeyTile) {
+      if (!group || group.length < 3) return false;
+      const normalized = group.map(t => normalizeTileForCheck(t, okeyTile));
+      const nonWilds = normalized.filter(t => !t.isWild);
+      if (nonWilds.length === 0) return true;
+
+      // 1. Gruppe / Satz (Per): 3-4 gleiche Zahlen, unterschiedliche Farben
+      if (group.length <= 4) {
+        const targetNum = nonWilds[0].number;
+        const sameNumber = nonWilds.every(t => t.number === targetNum);
+        const uniqueColors = new Set(nonWilds.map(t => t.color)).size === nonWilds.length;
+        if (sameNumber && uniqueColors) return true;
+      }
+
+      // 2. Straße / Reihe (Seri): 3-13 aufeinanderfolgende Zahlen derselben Farbe (12-13-1 erlaubt, 13-1-2 verboten)
+      if (group.length <= 13) {
+        const targetColor = nonWilds[0].color;
+        if (nonWilds.every(t => t.color === targetColor)) {
+          const maxStart = 15 - group.length; // 14 entspricht der 1 hinter der 13
+          for (let start = 1; start <= maxStart; start++) {
+            let ok = true;
+            for (let k = 0; k < normalized.length; k++) {
+              if (normalized[k].isWild) continue;
+              const expected = (start + k === 14) ? 1 : (start + k);
+              if (normalized[k].number !== expected) {
+                ok = false;
+                break;
+              }
+            }
+            if (ok) return true;
+          }
+        }
+      }
+
+      return false;
+    }
+
+    function isValidPair(group, okeyTile = gameState.okeyTile) {
+      if (!group || group.length !== 2) return false;
+      const a = normalizeTileForCheck(group[0], okeyTile);
+      const b = normalizeTileForCheck(group[1], okeyTile);
+      if (a.isWild || b.isWild) return true;
+      return a.color === b.color && a.number === b.number;
+    }
+
+    function evaluateWinningRack(rackSlots, okeyTile = gameState.okeyTile) {
+      if (!Array.isArray(rackSlots) || rackSlots.length !== 28) {
+        return { valid: false, reason: 'Ungültiges Brett.' };
+      }
+      const tilesOnRack = rackSlots.filter(t => t !== null);
+      if (tilesOnRack.length !== 15) {
+        return { valid: false, reason: 'Du brauchst 15 Steine (14 sortierte + 1 separaten Abwurfstein), um zu gewinnen!' };
+      }
+
+      const groups = [];
+      let currentGroup = [];
+      for (let row = 0; row < 2; row++) {
+        for (let col = 0; col < 14; col++) {
+          const tile = rackSlots[row * 14 + col];
+          if (tile) {
+            currentGroup.push(tile);
+          } else if (currentGroup.length > 0) {
+            groups.push(currentGroup);
+            currentGroup = [];
+          }
+        }
+        if (currentGroup.length > 0) {
+          groups.push(currentGroup);
+          currentGroup = [];
+        }
+      }
+
+      const singles = groups.filter(g => g.length === 1);
+      if (singles.length !== 1) {
+        return { valid: false, reason: 'Lege genau 1 Abwurfstein mit einer Lücke abseits!' };
+      }
+
+      const discardTile = singles[0][0];
+      const otherGroups = groups.filter(g => g.length > 1);
+      const discardedOkey = isOkeyTile(discardTile, okeyTile);
+
+      // Prüfe Option A: 7 Pärchen (Çifte)
+      if (otherGroups.length === 7 && otherGroups.every(g => isValidPair(g, okeyTile))) {
+        return {
+          valid: true,
+          mode: 'pairs',
+          discardTile,
+          discardedOkey,
+          penalty: 4
+        };
+      }
+
+      // Prüfe Option B: Standard-Kombinationen (Reihen & Gruppen)
+      if (otherGroups.length >= 2 && otherGroups.every(g => isValidCombination(g, okeyTile))) {
+        return {
+          valid: true,
+          mode: 'standard',
+          discardTile,
+          discardedOkey,
+          penalty: discardedOkey ? 4 : 2
+        };
+      }
+
+      return {
+        valid: false,
+        reason: '❌ Ungültige Kombination gefunden! Achte auf Lücken zwischen Gruppen (min. 3 Steine) oder 7 identische Pärchen.'
+      };
+    }
+
+    function declareWin() {
+      if (gameState.roundOver || pendingAction) return;
+      if (gameState.currentTurn !== mySeatIndex || gameState.turnPhase !== 'DISCARD') {
+        return showToast('Du kannst nur in deinem Zug nach dem Ziehen (mit 15 Steinen) Okey rufen!');
+      }
+
+      const result = evaluateWinningRack(myRack, gameState.okeyTile);
+      if (!result.valid) {
+        return showToast(result.reason);
+      }
+
+      if (isHost) {
+        finalizeWinAsHost(mySeatIndex, result);
+      } else {
+        pendingAction = true;
+        hostConn.send({ type: 'ACTION_WIN', rackSlots: myRack });
+      }
+    }
+
+    function handleHostWinCheck(seat, clientRackSlots, conn) {
+      if (gameState.roundOver || gameState.currentTurn !== seat || gameState.turnPhase !== 'DISCARD') {
+        if (conn && conn.open) conn.send({ type: 'TOAST', message: 'Du bist gerade nicht am Zug!' });
+        return;
+      }
+
+      // Prüfe, ob die gesendeten Steine exakt der Hand des Spielers entsprechen (Server-Daten als Quelle)
+      const serverTileMap = new Map(gameState.players[seat].rack.map(t => [t.id, t]));
+      const seenIds = new Set();
+      const verifiedSlots = Array.isArray(clientRackSlots) && clientRackSlots.length === 28
+        ? clientRackSlots.map(slot => {
+            if (!slot) return null;
+            const serverTile = serverTileMap.get(slot.id);
+            if (!serverTile || seenIds.has(slot.id)) return undefined;
+            seenIds.add(slot.id);
+            return serverTile;
+          })
+        : null;
+
+      if (!verifiedSlots || verifiedSlots.includes(undefined) || seenIds.size !== serverTileMap.size) {
+        if (conn && conn.open) conn.send({ type: 'TOAST', message: 'Steine stimmen nicht mit dem Spielstand überein.' });
+        return;
+      }
+
+      const result = evaluateWinningRack(verifiedSlots, gameState.okeyTile);
+      if (!result.valid) {
+        if (conn && conn.open) conn.send({ type: 'TOAST', message: result.reason });
+        return;
+      }
+
+      finalizeWinAsHost(seat, result);
+    }
+
+    function finalizeWinAsHost(winnerSeat, result) {
+      gameState.roundOver = true;
+      const winner = gameState.players[winnerSeat];
+      const penalty = result.penalty;
+
+      gameState.players.forEach((p, idx) => {
+        if (idx !== winnerSeat) {
+          p.score = Math.max(0, p.score - penalty);
+        }
+      });
+
+      const reasons = [];
+      if (result.mode === 'pairs') reasons.push('7 Pärchen (Çifte)');
+      if (result.discardedOkey) reasons.push('Okey-Abwurf');
+      const reasonText = reasons.length ? ` (${reasons.join(' + ')} → -${penalty} Punkte)` : ` (-${penalty} Punkte)`;
+
+      const title = `🏆 ${winner.name} gewinnt Runde ${gameState.roundNumber}!`;
+      const subtitle = `Okey gerufen${reasonText}`;
+
+      broadcastState();
+      broadcastMessage({
+        type: 'ROUND_END',
+        title,
+        subtitle,
+        scores: gameState.players.map(p => p.score)
+      });
+
+      renderTable();
+      showRoundModal(title, subtitle);
+    }
+
+    function finishRoundAsDraw() {
+      if (gameState.roundOver) return;
+      gameState.roundOver = true;
+      const title = `🤝 Runde ${gameState.roundNumber}: Unentschieden`;
+      const subtitle = 'Der Nachziehstapel ist leer – keine Punkte abgezogen.';
+
+      broadcastState();
+      broadcastMessage({
+        type: 'ROUND_END',
+        title,
+        subtitle,
+        scores: gameState.players.map(p => p.score)
+      });
+
+      renderTable();
+      showRoundModal(title, subtitle);
+    }
+
+    function showRoundModal(title, subtitle) {
+      document.getElementById('round-modal-title').textContent = title;
+      document.getElementById('round-modal-subtitle').textContent = subtitle;
+      const tbody = document.getElementById('round-score-body');
+      tbody.innerHTML = '';
+
+      gameState.players.forEach(p => {
+        const tr = document.createElement('tr');
+        const tdName = document.createElement('td');
+        tdName.textContent = p.name;
+        const tdScore = document.createElement('td');
+        tdScore.textContent = `${p.score} Punkte`;
+        tdScore.style.fontWeight = '700';
+        tdScore.style.color = p.score === 0 ? '#ef4444' : 'var(--accent)';
+        tr.appendChild(tdName);
+        tr.appendChild(tdScore);
+        tbody.appendChild(tr);
+      });
+
+      const nextBtn = document.getElementById('btn-next-round');
+      nextBtn.style.display = isHost ? 'inline-block' : 'none';
+      document.getElementById('round-modal').style.display = 'flex';
+    }
+  </script>
+</body>
+</html>
